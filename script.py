@@ -255,6 +255,8 @@ def run_chain(task: str, out_dir: Path) -> Path:
     llm = get_llm()
 
     analysis_chain = build_analysis_chain(llm)
+    tools_chain = build_tools_chain(llm)
+    structure_chain = build_structure_chain(llm)
     code_chain = build_code_chain(llm)
     review_chain = build_review_chain(llm)
 
@@ -273,11 +275,35 @@ def run_chain(task: str, out_dir: Path) -> Path:
 
     spec_json = json.dumps(spec, ensure_ascii=False)
 
-    # 2) Code generation
-    code_text = code_chain.invoke({"spec_json": spec_json})
+    # 2) Tools
+    tools_text = tools_chain.invoke({"spec_json": spec_json})
+    try:
+        tools = parse_json_spec(tools_text)
+    except Exception:
+        tools = {}
+    tools_json = json.dumps(tools, ensure_ascii=False)
+
+    # 3) Structure
+    structure_text = structure_chain.invoke(
+        {"spec_json": spec_json, "tools_json": tools_json}
+    )
+    try:
+        structure = parse_json_spec(structure_text)
+    except Exception:
+        structure = {}
+    structure_json = json.dumps(structure, ensure_ascii=False)
+
+    # 4) Code generation
+    code_text = code_chain.invoke(
+        {
+            "spec_json": spec_json,
+            "tools_json": tools_json,
+            "structure_json": structure_json,
+        }
+    )
     code_text = strip_code_fences(code_text).strip()
 
-    # 3) Minimal review and one-pass correction if needed
+    # 5) Minimal review and one-pass correction if needed
     issues = minimal_static_review(code_text)
     if issues:
         fixed = review_chain.invoke({"issues": "\\n".join(issues), "code": code_text})
