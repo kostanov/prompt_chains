@@ -1,10 +1,16 @@
+set positional-arguments := true
+
 # Список команд
 default:
     just --list
 
-# Запуск точки входа
-run:
-    uv run script.py
+# Запуск точки входа для бота
+bot *args:
+    uv run script.py "$@"
+
+# Запуск точки входа для CLI
+cli *args:
+    uv run hw-script.py "$@"
 
 # Линтинг
 lint:
